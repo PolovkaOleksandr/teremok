@@ -24,7 +24,7 @@ const draft = (() => {
   const teamOf = n => [0,1,2,2,1,0][n % 6];
   const key = 'teremok-draft-v1';
   const empty = () => Array(size).fill(null);
-  const normalize = str => str.trim().replace(/\s+/g,' ').normalize('NFC').toLocaleLowerCase('uk');
+  const normalize = str => str.trim().replace(/\s+/g,' ').normalize('NFC').toLocaleLowerCase('uk').replace(/[’ʼ‘`]/g,"'").replace(/[‐‑–—]/g,'-');
   const pad = n => String(n + 1).padStart(2, '0');
   const full = p => [p.first,p.last].filter(Boolean).join(' ');
   const named = p => !!(p?.first || p?.last);
@@ -33,16 +33,17 @@ const draft = (() => {
     return {last:rest.length ? last : '', first:rest.length ? rest.join(' ') : last,
             photo:p.photo || '', id:p.id || null};
   };
-  let database = [], people = empty(), picks = empty();
+  let database = [], databaseLoaded = false, people = empty(), picks = empty();
+  let matchDate = '';
   let turn = 0, selected = null, finished = false, custom = false, dragging = null;
-  let edits = [], removeTarget = null;
+  let removeTarget = null;
   const used = i => picks.some(p => p?.player === i);
   const count = () => picks.filter(Boolean).length;
   // A removed older pick leaves its own turn open for a replacement.
   const vacancy = () => picks.findIndex((p,i) => !p && i <= turn && teamOf(i) === teamOf(turn));
   function save() {
     try {
-      localStorage.setItem(key, JSON.stringify({turn,finished,custom,people,picks}));
+      localStorage.setItem(key, JSON.stringify({turn,finished,custom,people,picks,matchDate}));
     } catch {
       by('lineup-status').textContent = 'Для збереження бракує місця. Склад діє до перезавантаження.';
     }
@@ -64,6 +65,11 @@ const draft = (() => {
           (p.photo && !/^(data:image\/webp;base64,|https:\/\/)/.test(p.photo))))) return;
       people=s.people; picks=s.picks; turn=s.turn; custom=!!s.custom;
       finished=!!s.finished && count()===size;
+      matchDate=typeof s.matchDate==='string' && /^\d{4}-\d{2}-\d{2}$/.test(s.matchDate) ? s.matchDate : '';
+      // Old versions automatically copied the club directory into a new draft.
+      // Keep existing match picks; otherwise discard that automatic roster only.
+      if (!custom && !count()) people=empty();
+      if (count()) custom=true;
     } catch { /* An unavailable browser store need not prevent a new draft. */ }
   }
   function person(i) {
@@ -86,6 +92,7 @@ const draft = (() => {
     if (message) info.textContent = message;
     else if (count() === size) info.textContent = 'Усі три команди укомплектовані.';
     else if (vacancy() === -1) info.textContent = 'Наступний хід — ' + teams[teamOf(turn+1)].name + '. Натисни →';
+    else if (!people.some(named)) info.textContent = 'Натисни «Список на матч», щоб додати учасників.';
     else if (selected !== null) info.textContent = full(person(selected)) + ' · Обери позицію на полі.';
     else info.textContent = 'Перетягни гравця або натисни на нього, а потім на позицію.';
   }
@@ -128,9 +135,20 @@ const draft = (() => {
       card.setAttribute('aria-pressed','false');
       card.title=full(p);
       text.append(make('span','given',p.first),make('span','family',p.last));
-      card.append(make('span','grip'),text,avatar(p));
+      const photo=avatar(p);
+      card.append(make('span','grip'),text,photo);
+      // Keep the hover target at its original size and cancel pending zoom on exit/drag.
+      let hoverTimer;
+      const hidePhoto=()=>{clearTimeout(hoverTimer);card.classList.remove('photo-expanded');};
+      photo.onpointerenter=e=>{
+        if (e.pointerType!=='mouse' || !p.photo || dragging!==null || card.disabled) return;
+        hoverTimer=setTimeout(()=>{if (card.isConnected && dragging===null && photo.querySelector('img')) card.classList.add('photo-expanded');},500);
+      };
+      photo.onpointerleave=hidePhoto;
+      card.onpointerdown=hidePhoto;
       card.onclick=()=>choose(i);
       card.ondragstart=e=>{
+        hidePhoto();
         if (used(i) || vacancy() === -1) {e.preventDefault();help('Спочатку перейди до наступного ходу.');return;}
         e.dataTransfer.effectAllowed='move';
         e.dataTransfer.setData('text/plain',String(i));
@@ -208,6 +226,7 @@ const draft = (() => {
       return;
     }
     const team=teamOf(turn);
+    by('match-label').textContent=matchDate ? 'Матч · '+matchDate.split('-').reverse().join('.') : 'Гравці на матч';
     by('picked-count').textContent='Вибрано ' + count() + ' / ' + size;
     by('current-team').textContent=teams[team].name;
     by('current-team').style.color=teams[team].color;
@@ -241,89 +260,104 @@ const draft = (() => {
     removeTarget=null;
   };
 
-  // The editable list is local. Only the separate admin form writes to Supabase.
+  // Match attendance is independent of the public club directory.
   const editor=by('pool-dialog');
-  function editRows(source) {
-    edits=empty().map((_,i)=>source[i] || null);
-    by('pool-inputs').replaceChildren();
-    by('form-error').textContent='';
-    edits.forEach((p,i)=>{
-      const row=make('div','name-row');
-      row.append(make('span','',pad(i)));
-      for (const [prop,label] of [['first','Ім’я'],['last','Прізвище']]) {
-        const input=make('input');
-        input.type='text';input.maxLength=64;input.autocomplete='off';
-        input.setAttribute('aria-label',label+' '+(i+1));
-        input.placeholder=prop==='first'?'Гравець':'№'+pad(i);
-        input.value=p?.[prop] || '';
-        row.append(input);
-      }
-      by('pool-inputs').append(row);
-    });
+  const surnameFirst=p=>[p.last,p.first].filter(Boolean).join(' ');
+  const inputName=p=>p?.inputName || (p ? surnameFirst(p) : '');
+  const nameKeys=p=>[normalize(surnameFirst(p)),normalize(full(p))];
+  const matching=name=>{
+    const key=normalize(name);
+    const matches=database.filter(p=>nameKeys(p).includes(key));
+    return matches.length===1 ? matches[0] : null;
+  };
+  function resolve(name) {
+    const record=matching(name);
+    if (record) return {...record,inputName:name};
+    // Unknown players are still valid participants, with a blue avatar.
+    return {...fromCard({name}),inputName:name};
   }
+  function readNames(text) {
+    return text.split(/\r?\n/).map(line=>line.trim()
+      .replace(/^(?:\d+[.)\-:]\s*|[-–—•*]\s+)/,'')
+      .trim().replace(/\s+/g,' ')).filter(Boolean);
+  }
+  function preview() {
+    const names=readNames(by('match-names').value);
+    const rows=names.map(resolve);
+    const seen=new Set();
+    let error='';
+    if (rows.length>size) error='Можна додати максимум '+size+' гравців.';
+    for (const p of rows) {
+      const keys=[...nameKeys(p),...(p.id ? ['id:'+p.id] : [])];
+      if (p.inputName.length>80) {error='Ім’я має містити не більше 80 символів.';break;}
+      if (keys.some(k=>seen.has(k))) {error='Повторюється «'+p.inputName+'». Уточни список.';break;}
+      keys.forEach(k=>seen.add(k));
+    }
+    const photos=rows.filter(p=>p.photo).length;
+    by('roster-count').textContent=rows.length+' / '+size;
+    by('match-status').textContent=databaseLoaded
+      ? 'Фото з бази: '+photos+' з '+rows.length+(rows.length<size ? ' · Вільних місць: '+(size-rows.length) : '')
+      : 'База ще не завантажена. Фото підставляться, коли вона буде доступна.';
+    by('form-error').textContent=error;
+    by('save-pool').disabled=!!error;
+    return error ? null : empty().map((_,i)=>rows[i] || null);
+  }
+  by('match-names').oninput=preview;
   by('edit-pool').onclick=()=>{
-    editRows(people);
+    by('match-names').value=people.map(inputName).join('\n').trimEnd();
+    by('match-date').value=matchDate;
     by('local-file').value='';
     by('file-hint').textContent='';
-    by('use-db').hidden=!database.length;
-    editor.showModal(); editor.scrollTop=0;
+    preview();
+    editor.showModal();editor.scrollTop=0;
   };
   by('dismiss').onclick=()=>editor.close();
-  by('use-db').onclick=()=>{
-    editRows(database);
-    by('file-hint').textContent='З бази взято '+Math.min(size,database.length)+' з '+database.length+'.';
-  };
   by('pick-file').onclick=()=>by('local-file').click();
   by('local-file').onchange=async e=>{
     const file=e.target.files[0]; if (!file) return;
     try {
       if (file.size>20*1024*1024) throw Error('Файл має бути до 20 МБ.');
-      const data=JSON.parse(await file.text());
-      if (data.format!=='teremok-players-v1' || !Array.isArray(data.players) ||
-          !data.players.length || data.players.length>size) throw Error('Потрібен JSON Teremok для 1–27 гравців.');
-      const rows=data.players.map(p=>{
-        if (typeof p?.name!=='string' || !p.name.trim() || p.name.length>80) throw Error('Перевір імена у файлі.');
-        if (p.photo) parseImportPhoto(p.photo);
-        return fromCard({name:p.name,photo:p.photo});
-      });
-      editRows(rows);
-      by('file-hint').textContent='Із файлу взято '+rows.length+' гравців. Вільних місць — '+(size-rows.length)+'.';
+      const contents=await file.text();
+      let names;
+      if (/\.json$/i.test(file.name || '') || contents.trimStart().startsWith('{')) {
+        const data=JSON.parse(contents);
+        if (data.format!=='teremok-players-v1' || !Array.isArray(data.players) ||
+            data.players.some(p=>typeof p?.name!=='string' || /[\r\n]/.test(p.name) || !p.name.trim())) throw Error('Некоректний JSON Teremok.');
+        names=data.players.map(p=>p.name);
+      } else names=readNames(contents);
+      if (!names.length || names.length>size) throw Error('У файлі має бути від 1 до 27 імен.');
+      if (names.some(n=>n.trim().length>80)) throw Error('Перевір імена у файлі (до 80 символів).');
+      by('match-names').value=names.join('\n');
+      by('file-hint').textContent='Завантажено '+names.length+' імен. Перевір список перед збереженням.';
+      preview();
     } catch (err) {by('file-hint').textContent=err.message;}
     e.target.value='';
   };
   by('pool-form').onsubmit=e=>{
     e.preventDefault();
-    const seen=new Set();
-    const rows=[...by('pool-inputs').children].map((row,i)=>{
-      const [first,last]=[...row.querySelectorAll('input')].map(input=>input.value.trim().replace(/\s+/g,' '));
-      if (!first && !last) return null;
-      const matches=p=>p && normalize(full(p))===normalize(full({first,last}));
-      const record=matches(edits[i]) ? edits[i] : database.find(matches) || edits.find(matches);
-      return {first,last,photo:record?.photo||'',id:record?.id||null};
-    });
-    for (const p of rows) {
-      if (!p) continue;
-      const name=normalize(full(p));
-      if (seen.has(name)) {by('form-error').textContent='Повторюється ім’я «'+full(p)+'». Уточни його.';return;}
-      seen.add(name);
+    const rows=preview();
+    if (!rows) return;
+    const date=by('match-date').value;
+    const same=(a,b)=>!a&&!b || !!a&&!!b&&nameKeys(a).some(k=>nameKeys(b).includes(k));
+    const changed=date!==matchDate || people.some((p,i)=>!same(p,rows[i]));
+    if (changed && count()) {
+      if (!confirm('Змінити список на матч? Поточний розподіл команд буде скинуто.')) return;
+      picks=empty();turn=0;finished=false;
     }
-    const changed = picks.some(p=>p && named(people[p.player]) &&
-      (!rows[p.player] || normalize(full(rows[p.player]))!==normalize(full(people[p.player]))));
-    if (changed && !confirm('Зміни стосуються вже вибраних гравців. Замінити їх на тих самих позиціях?')) return;
-    people=rows; custom=true;
+    people=rows;matchDate=date;custom=true;
     editor.close();change();
   };
   function setDatabase(records) {
     database=records.map(fromCard);
-    if (!custom && !count() && !editor.open && selected===null) {
-      people=empty().map((_,i)=>database[i] || null);
-    } else {
-      people=people.map(p=>{
-        if (!p?.id) return p;
-        return database.find(row=>row.id===p.id) || null;
-      });
-    }
-    by('use-db').hidden=!database.length;
+    databaseLoaded=true;
+    // Never add directory members who were not submitted for this match.
+    // Refresh photos even when a profile is added after match attendance was entered.
+    people=people.map(p=>{
+      if (!p) return null;
+      const record=matching(inputName(p));
+      return record ? {...record,inputName:inputName(p)} : {...p,photo:'',id:null};
+    });
+    if (editor.open) preview();
     save();render();
   }
   restore();render();
