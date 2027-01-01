@@ -1,10 +1,11 @@
--- Run in the SQL Editor of a new Supabase project.
+-- Manual SQL Editor alternative to supabase/migrations/20270101180000_club.sql
 begin;
+-- Teremok FC. Existing rows, the visibility of existing buckets and named policies are preserved.
 create table if not exists public.club_admins (
   user_id uuid primary key references auth.users(id) on delete cascade
 );
 alter table public.club_admins enable row level security;
-revoke all on public.club_admins from anon, authenticated;
+revoke all on public.club_admins from public, anon, authenticated;
 create or replace function public.is_club_admin()
 returns boolean language sql stable security definer set search_path = ''
 as $$ select exists(select 1 from public.club_admins where user_id = auth.uid()) $$;
@@ -30,27 +31,93 @@ create table if not exists public.club_news (
 );
 alter table public.players enable row level security;
 alter table public.club_news enable row level security;
+revoke insert, update, delete, truncate, references, trigger on public.players, public.club_news from public, anon;
+revoke truncate, references, trigger on public.players, public.club_news from authenticated;
 grant select on public.players,public.club_news to anon,authenticated;
 grant insert,update,delete on public.players,public.club_news to authenticated;
-drop policy if exists "Public player read" on public.players;
-create policy "Public player read" on public.players for select to anon,authenticated using (true);
-drop policy if exists "Admin player write" on public.players;
-create policy "Admin player write" on public.players for all to authenticated using (public.is_club_admin()) with check (public.is_club_admin());
-drop policy if exists "Public news read" on public.club_news;
-create policy "Public news read" on public.club_news for select to anon,authenticated using (true);
-drop policy if exists "Admin news write" on public.club_news;
-create policy "Admin news write" on public.club_news for all to authenticated using (public.is_club_admin()) with check (public.is_club_admin());
+do $rule$
+begin
+  if not exists (
+    select 1 from pg_catalog.pg_policies
+    where schemaname = 'public' and tablename = 'players' and policyname = 'Public player read'
+  ) then
+    create policy "Public player read" on public.players for select to anon,authenticated using (true);
+  end if;
+end;
+$rule$;
+do $rule$
+begin
+  if not exists (
+    select 1 from pg_catalog.pg_policies
+    where schemaname = 'public' and tablename = 'players' and policyname = 'Admin player write'
+  ) then
+    create policy "Admin player write" on public.players for all to authenticated using (public.is_club_admin()) with check (public.is_club_admin());
+  end if;
+end;
+$rule$;
+do $rule$
+begin
+  if not exists (
+    select 1 from pg_catalog.pg_policies
+    where schemaname = 'public' and tablename = 'club_news' and policyname = 'Public news read'
+  ) then
+    create policy "Public news read" on public.club_news for select to anon,authenticated using (true);
+  end if;
+end;
+$rule$;
+do $rule$
+begin
+  if not exists (
+    select 1 from pg_catalog.pg_policies
+    where schemaname = 'public' and tablename = 'club_news' and policyname = 'Admin news write'
+  ) then
+    create policy "Admin news write" on public.club_news for all to authenticated using (public.is_club_admin()) with check (public.is_club_admin());
+  end if;
+end;
+$rule$;
 
 insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
 values ('player-photos','player-photos',true,2097152,array['image/jpeg','image/png','image/webp'])
-on conflict(id) do update set public=true,file_size_limit=2097152,allowed_mime_types=excluded.allowed_mime_types;
-drop policy if exists "Admin player photo select" on storage.objects;
-create policy "Admin player photo select" on storage.objects for select to authenticated using (bucket_id='player-photos' and public.is_club_admin());
-drop policy if exists "Admin player photo upload" on storage.objects;
-create policy "Admin player photo upload" on storage.objects for insert to authenticated with check (bucket_id='player-photos' and public.is_club_admin());
-drop policy if exists "Admin player photo delete" on storage.objects;
-create policy "Admin player photo delete" on storage.objects for delete to authenticated using (bucket_id='player-photos' and public.is_club_admin());
-commit;
+on conflict(id) do nothing;
 
--- AFTER creating the administrator in Authentication > Users, run separately:
--- insert into public.club_admins (user_id) values ('REPLACE_WITH_AUTH_USER_UUID') on conflict do nothing;
+-- Never expose an existing private bucket by changing its visibility automatically.
+do $check$
+begin
+  if not exists (
+    select 1 from storage.buckets where id = 'player-photos' and public is true
+  ) then
+    raise exception 'Existing player-photos bucket is private. Check its contents and visibility first.';
+  end if;
+end;
+$check$;
+do $rule$
+begin
+  if not exists (
+    select 1 from pg_catalog.pg_policies
+    where schemaname = 'storage' and tablename = 'objects' and policyname = 'Admin player photo select'
+  ) then
+    create policy "Admin player photo select" on storage.objects for select to authenticated using (bucket_id='player-photos' and public.is_club_admin());
+  end if;
+end;
+$rule$;
+do $rule$
+begin
+  if not exists (
+    select 1 from pg_catalog.pg_policies
+    where schemaname = 'storage' and tablename = 'objects' and policyname = 'Admin player photo upload'
+  ) then
+    create policy "Admin player photo upload" on storage.objects for insert to authenticated with check (bucket_id='player-photos' and public.is_club_admin());
+  end if;
+end;
+$rule$;
+do $rule$
+begin
+  if not exists (
+    select 1 from pg_catalog.pg_policies
+    where schemaname = 'storage' and tablename = 'objects' and policyname = 'Admin player photo delete'
+  ) then
+    create policy "Admin player photo delete" on storage.objects for delete to authenticated using (bucket_id='player-photos' and public.is_club_admin());
+  end if;
+end;
+$rule$;
+commit;

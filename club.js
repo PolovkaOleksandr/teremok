@@ -1,41 +1,10 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const positions = [['GK',50,88],['LCB',23,72],['CB',50,72],['RCB',77,72],['LM',23,48],['CM',50,48],['RM',77,48],['LS',35,23],['RS',65,23]];
-let names = {};
-try { const v=JSON.parse(localStorage.getItem('teremok-332-9')); if(v && typeof v==='object') names=v; } catch {}
 let clubPlayers=[], news=[], db=null, admin=false, playerEdit=null, newsEdit=null;
 const norm = s => String(s||'').normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase('uk');
 const el = (tag,cls,text) => { const a=document.createElement(tag); if(cls)a.className=cls; if(text!==undefined)a.textContent=text; return a; };
 function notice(id,message,error=false){$(id).textContent=message;$(id).classList.toggle('error',error);}
-function save(){try{localStorage.setItem('teremok-332-9',JSON.stringify(names))}catch{}}
-function matchPlayer(name){const key=norm(name);if(!key)return null;const exact=clubPlayers.filter(p=>norm(p.name)===key);if(exact.length===1)return exact[0];if(exact.length>1)return null;const alias=clubPlayers.filter(p=>p.nickname&&norm(p.nickname)===key);if(alias.length===1)return alias[0];if(alias.length>1)return null;const variants=clubPlayers.filter(p=>{const parts=norm(p.name).split(' ');return parts.slice().reverse().join(' ')===key||parts.includes(key)});return variants.length===1?variants[0]:null;}
 function photoURL(p){return db&&p?.photo_path?db.storage.from('player-photos').getPublicUrl(p.photo_path).data.publicUrl:null;}
-function draw(){
-  $('players').replaceChildren();let count=0;
-  for(const [p,x,y] of positions){
-    const n=String(names[p]||'').trim();if(n)count++;
-    const player=el('div','player');player.style.left=x+'%';player.style.top=y+'%';
-    const dot=el('span','dot',p), record=matchPlayer(n), url=photoURL(record);
-    if(url){const img=el('img','pitch-photo');img.src=url;img.alt='';img.addEventListener('error',()=>img.replaceWith(dot),{once:true});player.append(img);}else player.append(dot);
-    if(n)player.append(el('span','name',record?.name||n));$('players').append(player);
-  }
-  $('count').textContent=count+' / 9 ГРАВЦІВ';
-}
-function inputs(){
-  $('roster').replaceChildren();
-  for(const [p] of positions){
-    const row=el('label'),tag=el('b','',p),input=el('input');
-    input.placeholder='Ім’я гравця';input.maxLength=80;input.setAttribute('list','player-options');input.value=names[p]||'';
-    input.addEventListener('input',()=>{names[p]=input.value;save();draw()});row.append(tag,input);$('roster').append(row);
-  }draw();
-}
-function suggestions(){
-  $('player-options').replaceChildren();
-  for(const p of clubPlayers){const option=el('option');option.value=p.name;if(p.nickname)option.label=p.nickname;$('player-options').append(option);}
-}
-$('clear').onclick=()=>{names={};save();inputs()};
-function toggle(closed){$('editor').hidden=closed;$('reopen').hidden=!closed;$('workspace').classList.toggle('closed',closed);(closed?$('reopen'):$('close')).focus();}
-$('close').onclick=()=>toggle(true);$('reopen').onclick=()=>toggle(false);
 function route(){
  const page=location.hash.slice(1);const allowed=['home','lineup','news','achievements','login','admin'];
  let active=allowed.includes(page)?page:'home';
@@ -76,7 +45,7 @@ function renderAdmin(){
 async function loadPublic(){
  if(!db)return;
  const [p,n]=await Promise.all([db.from('players').select('id,name,nickname,position,shirt_number,bio,photo_path,created_at').order('name'),db.from('club_news').select('id,title,body,created_at').order('created_at',{ascending:false})]);
- if(!p.error){clubPlayers=p.data||[];suggestions();draw();notice('lineup-status','');}else notice('lineup-status','Не вдалося завантажити базу гравців.',true);
+ if(!p.error){clubPlayers=p.data||[];draft.setDatabase(clubPlayers.map(p=>({id:p.id,name:p.name,photo:photoURL(p)})));notice('lineup-status','');}else notice('lineup-status','Не вдалося завантажити базу гравців.',true);
  if(!n.error){news=n.data||[];renderNews();notice('news-status','');}else notice('news-status','Не вдалося завантажити новини.',true);
  renderAdmin();
  if(p.error||n.error)throw new Error('Не вдалося оновити дані.');
@@ -124,8 +93,16 @@ $('login-form').onsubmit=async e=>{
 };
 $('signout').onclick=async()=>{if(db){const r=await db.auth.signOut();if(r.error){notice('player-status','Не вдалося вийти. Спробуй ще раз.',true);return;}}setAdmin(false);location.hash='#home';};
 async function start(){
- inputs();route();renderNews();const cfg=window.TEREMOK_CONFIG||{};
- if(!cfg.url||!cfg.publishableKey){$('login-submit').disabled=true;notice('login-status','База даних ще не підключена. Вхід стане доступним після налаштування.');notice('news-status','База новин ще не підключена.');notice('lineup-status','Фото з бази стануть доступними після її підключення.');return;}
+ route();renderNews();const cfg=window.TEREMOK_CONFIG||{};
+ if(!cfg.url||!cfg.publishableKey){$('login-submit').disabled=true;notice('login-status','База даних ще не підключена. Вхід стане доступним після налаштування.');notice('news-status','База новин ще не підключена.');return;}
+ if(!window.supabase?.createClient){
+  await new Promise(resolve=>{
+   const sdk=document.createElement('script');
+   sdk.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+   sdk.onload=sdk.onerror=resolve;
+   document.head.append(sdk);
+  });
+ }
  if(!window.supabase?.createClient){$('login-submit').disabled=true;notice('login-status','Не вдалося завантажити сервіс входу.',true);return;}
  try{
  db=window.supabase.createClient(cfg.url,cfg.publishableKey);
@@ -134,7 +111,7 @@ async function start(){
  if(await verifyAdmin())setAdmin(true);
  }catch(err){$('login-submit').disabled=true;notice('login-status','Не вдалося підключити базу.',true);}
 }
-window.addEventListener('hashchange',route);start();
+window.addEventListener('hashchange',route);
 
 /* Batch import: private local JSON, only uploaded when an administrator confirms. */
 let importRows=[];
@@ -189,3 +166,5 @@ $('import-form').onsubmit=async e=>{
  }catch(error){notice('import-status',error.message||'Не вдалося імпортувати.',true);}
  finally{importFile.disabled=false;importConsent.disabled=false;updateImportButton();}
 };
+
+start();
