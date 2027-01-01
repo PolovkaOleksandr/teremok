@@ -37,11 +37,11 @@ $('clear').onclick=()=>{names={};save();inputs()};
 function toggle(closed){$('editor').hidden=closed;$('reopen').hidden=!closed;$('workspace').classList.toggle('closed',closed);(closed?$('reopen'):$('close')).focus();}
 $('close').onclick=()=>toggle(true);$('reopen').onclick=()=>toggle(false);
 function route(){
- const page=location.hash.slice(1);const allowed=['home','lineup','news','login','admin'];
+ const page=location.hash.slice(1);const allowed=['home','lineup','news','achievements','login','admin'];
  let active=allowed.includes(page)?page:'home';
  if(active==='admin'&&!admin)active='login';
  for(const id of allowed)$(id).hidden=id!==active;
- const titles={home:'Teremok FC',lineup:'Склад — Teremok FC',news:'Новини — Teremok FC',login:'Вхід — Teremok FC',admin:'Адмінка — Teremok FC'};
+ const titles={home:'Teremok FC',lineup:'Склад — Teremok FC',news:'Новини — Teremok FC',achievements:'Досягнення — Teremok FC',login:'Вхід — Teremok FC',admin:'Адмінка — Teremok FC'};
  document.title=titles[active];window.scrollTo(0,0);
 }
 function setAdmin(value){
@@ -58,7 +58,8 @@ async function verifyAdmin(){
 }
 function renderNews(){
  const list=$('news-list');list.replaceChildren();
- if(!news.length){list.append(el('p','','Новин поки немає.'));return;}
+ $('news-empty').hidden=news.length>0;list.hidden=news.length===0;
+ if(!news.length)return;
  for(const n of news){const article=el('article','news-card');article.append(el('time','',new Date(n.created_at).toLocaleDateString('uk-UA')),el('h3','',n.title),el('p','news-text',n.body));list.append(article);}
 }
 function renderAdmin(){
