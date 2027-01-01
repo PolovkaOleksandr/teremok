@@ -8,7 +8,7 @@ const norm = s => String(s||'').normalize('NFC').trim().replace(/\s+/g,' ').toLo
 const el = (tag,cls,text) => { const a=document.createElement(tag); if(cls)a.className=cls; if(text!==undefined)a.textContent=text; return a; };
 function notice(id,message,error=false){$(id).textContent=message;$(id).classList.toggle('error',error);}
 function save(){try{localStorage.setItem('teremok-332-9',JSON.stringify(names))}catch{}}
-function matchPlayer(name){const key=norm(name);if(!key)return null;const exact=clubPlayers.filter(p=>norm(p.name)===key);if(exact.length===1)return exact[0];if(exact.length>1)return null;const alias=clubPlayers.filter(p=>p.nickname&&norm(p.nickname)===key);return alias.length===1?alias[0]:null;}
+function matchPlayer(name){const key=norm(name);if(!key)return null;const exact=clubPlayers.filter(p=>norm(p.name)===key);if(exact.length===1)return exact[0];if(exact.length>1)return null;const alias=clubPlayers.filter(p=>p.nickname&&norm(p.nickname)===key);if(alias.length===1)return alias[0];if(alias.length>1)return null;const variants=clubPlayers.filter(p=>{const parts=norm(p.name).split(' ');return parts.slice().reverse().join(' ')===key||parts.includes(key)});return variants.length===1?variants[0]:null;}
 function photoURL(p){return db&&p?.photo_path?db.storage.from('player-photos').getPublicUrl(p.photo_path).data.publicUrl:null;}
 function draw(){
   $('players').replaceChildren();let count=0;
@@ -134,3 +134,57 @@ async function start(){
  }catch(err){$('login-submit').disabled=true;notice('login-status','Не вдалося підключити базу.',true);}
 }
 window.addEventListener('hashchange',route);start();
+
+/* Batch import: private local JSON, only uploaded when an administrator confirms. */
+let importRows=[];
+const importFile=$('import-file'), importButton=$('import-submit'), importConsent=$('import-consent');
+function updateImportButton(){importButton.disabled=!admin||!importRows.length||!importConsent.checked;}
+function parseImportPhoto(photo){
+ if(typeof photo!=='string'||!photo.startsWith('data:image/webp;base64,'))throw new Error('Непідтримуваний формат фото.');
+ const raw=atob(photo.slice('data:image/webp;base64,'.length));if(raw.length>2097152||raw.length<12||raw.slice(0,4)!=='RIFF'||raw.slice(8,12)!=='WEBP')throw new Error('Фото має бути WebP до 2 МБ.');
+ return new Blob([Uint8Array.from(raw,c=>c.charCodeAt(0))],{type:'image/webp'});
+}
+importFile.addEventListener('change',async()=>{
+ importRows=[];$('import-preview').replaceChildren();notice('import-status','');updateImportButton();
+ const file=importFile.files[0];if(!file)return;
+ try{
+  if(file.size>20*1024*1024)throw new Error('Файл імпорту має бути до 20 МБ.');
+  const data=JSON.parse(await file.text());if(data.format!=='teremok-players-v1'||!Array.isArray(data.players)||!data.players.length||data.players.length>200)throw new Error('Некоректний файл імпорту.');
+  const seen=new Set();const rows=[];
+  for(const p of data.players){
+   const name=typeof p.name==='string'?p.name.trim().replace(/\s+/g,' '):'';if(!name||name.length>80||seen.has(norm(name)))throw new Error('Некоректне або повторне ім’я.');
+   seen.add(norm(name));rows.push({name,photo:parseImportPhoto(p.photo)});
+  }
+  importRows=rows;
+  for(const row of rows){const li=el('li','',row.name);$('import-preview').append(li);}
+  notice('import-status','Готово до імпорту: '+rows.length+' гравців. Повторні імена пропускаються.');
+ }catch(e){notice('import-status',e.message||'Помилка файлу.',true);}
+ updateImportButton();
+});
+importConsent.addEventListener('change',updateImportButton);
+$('import-form').onsubmit=async e=>{
+ e.preventDefault();if(!importConsent.checked||!importRows.length)return;
+ importButton.disabled=true;importFile.disabled=true;importConsent.disabled=true;
+ let inserted=0,skipped=0;const failures=[];
+ try{
+  await allowedWrite();
+  const existing=await db.from('players').select('name');if(existing.error)throw existing.error;
+  const known=new Set((existing.data||[]).map(p=>norm(p.name)));
+  for(const [index,row] of importRows.entries()){
+   notice('import-status','Імпорт '+(index+1)+' / '+importRows.length+'…');
+   if(known.has(norm(row.name))){skipped++;continue;}
+   let path=null;
+   try{
+    path=crypto.randomUUID()+'.webp';
+    const uploaded=await db.storage.from('player-photos').upload(path,row.photo,{contentType:'image/webp',upsert:false});
+    if(uploaded.error){path=null;throw uploaded.error;}
+    const result=await db.from('players').insert({name:row.name,photo_path:path}).select('id').single();
+    if(result.error)throw result.error;
+    path=null;inserted++;known.add(norm(row.name));
+   }catch(error){if(path)await deletePhoto(path);failures.push(row.name+': '+(error.message||'помилка'));}
+  }
+  try{await loadPublic()}catch{}
+  notice('import-status','Додано: '+inserted+'. Пропущено наявних: '+skipped+'. Помилки: '+failures.length+(failures.length?' — '+failures.join('; '):''),failures.length>0);
+ }catch(error){notice('import-status',error.message||'Не вдалося імпортувати.',true);}
+ finally{importFile.disabled=false;importConsent.disabled=false;updateImportButton();}
+};
