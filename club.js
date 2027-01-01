@@ -45,7 +45,7 @@ function renderAdmin(){
 async function loadPublic(){
  if(!db)return;
  const [p,n]=await Promise.all([db.from('players').select('id,name,nickname,position,shirt_number,bio,photo_path,created_at').order('name'),db.from('club_news').select('id,title,body,created_at').order('created_at',{ascending:false})]);
- if(!p.error){clubPlayers=p.data||[];draft.setDatabase(clubPlayers.map(p=>({id:p.id,name:p.name,photo:photoURL(p)})));notice('lineup-status','');}else notice('lineup-status','Не вдалося завантажити базу гравців.',true);
+ if(!p.error){clubPlayers=p.data||[];notice('lineup-status','');draft.setDatabase(clubPlayers.map(p=>({id:p.id,name:p.name,photo:photoURL(p)})));}else notice('lineup-status','Не вдалося завантажити базу гравців.',true);
  if(!n.error){news=n.data||[];renderNews();notice('news-status','');}else notice('news-status','Не вдалося завантажити новини.',true);
  renderAdmin();
  if(p.error||n.error)throw new Error('Не вдалося оновити дані.');
@@ -98,14 +98,18 @@ async function start(){
  if(!window.supabase?.createClient){
   await new Promise(resolve=>{
    const sdk=document.createElement('script');
-   sdk.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+   sdk.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js';
    sdk.onload=sdk.onerror=resolve;
    document.head.append(sdk);
   });
  }
- if(!window.supabase?.createClient){$('login-submit').disabled=true;notice('login-status','Не вдалося завантажити сервіс входу.',true);return;}
+ if(!window.supabase?.createClient){
+  for(const id of ['login-status','lineup-status','news-status']) notice(id,'Не вдалося завантажити Supabase. Онови сторінку.',true);
+  return;
+ }
  try{
  db=window.supabase.createClient(cfg.url,cfg.publishableKey);
+ $('login-submit').disabled=false;
  db.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT')setAdmin(false);});
  try{await loadPublic()}catch{}
  if(await verifyAdmin())setAdmin(true);
