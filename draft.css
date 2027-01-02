@@ -205,3 +205,9 @@ body:has(.draft dialog[open]){overflow:hidden}
 @media(max-width:1180px){.team-nav button{padding:0 8px;font-size:13px;gap:3px}.team-nav button svg:not(.pitch-lines){width:17px;height:17px}.pool-heading,.team-nav{height:112px}}
 @media(max-width:800px){.team-nav{height:clamp(92px,27vw,120px);gap:6px;max-width:min(100%,440px)}.pool-heading{height:48px}.team-nav button{height:38px;padding-inline:7px;font-size:12px}.team-nav button svg:not(.pitch-lines){width:16px;height:16px}.draft-restart-row{max-width:var(--field-width);margin-inline:auto}}
 @media(max-width:420px){.draft-restart-row button{font-size:12px;padding-inline:7px;gap:5px}.team-nav button{padding-inline:5px;gap:2px}.team-nav button svg:not(.pitch-lines){width:14px;height:14px}}
+
+/* The match selection starts directly under the site header. */
+.draft{padding-top:14px}
+.pool-heading #match-label{margin:0;font-size:clamp(26px,2.6vw,36px);font-weight:750;line-height:1.15;letter-spacing:-.035em;min-width:0}
+#picked-count{flex-shrink:0}
+@media(max-width:800px){.pool-heading #match-label{font-size:clamp(21px,4.2vw,28px)}}

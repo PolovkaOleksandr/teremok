@@ -241,8 +241,6 @@ const draft = (() => {
   function render() {
     by('draft-board').hidden=finished; by('draft-end').hidden=!finished;
     by('edit-pool').hidden=finished;
-    by('draft-toolbar').hidden=finished;
-    by('draft-title').textContent=finished?'Склади команд':'Склад команди';
     by('final-fields').replaceChildren();
     if (finished) {
       teams.forEach((team,i)=>{
