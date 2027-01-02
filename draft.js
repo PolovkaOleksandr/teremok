@@ -80,17 +80,53 @@ const draft = (() => {
   function person(i) {
     return named(people[i]) ? people[i] : {first:'Гравець',last:'№' + pad(i)};
   }
+  // One viewport-level preview retains the whole player poster and never clips at a pitch edge.
+  const photoPreview=by('player-photo-preview');
+  let photoTimer, previewOwner=null;
+  function hidePhotoPreview(owner) {
+    if (owner && owner!==previewOwner) return;
+    clearTimeout(photoTimer);
+    previewOwner=null;
+    photoPreview.hidden=true;
+  }
+  function showPhotoPreview(owner,img) {
+    if (previewOwner!==owner || !owner.isConnected || dragging!==null || !img.naturalWidth || !img.naturalHeight) return;
+    const bounds=owner.getBoundingClientRect(), ratio=img.naturalWidth/img.naturalHeight;
+    if (!bounds.width || !bounds.height) return;
+    const viewW=document.documentElement.clientWidth, viewH=document.documentElement.clientHeight;
+    const imageHeight=Math.min(bounds.height,bounds.width/ratio);
+    // Four times the displayed photo; a modest readability floor, with a viewport cap.
+    const h=Math.min(Math.max(imageHeight*4,224),viewH-24,(viewW-24)/ratio,480);
+    const w=h*ratio;
+    const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
+    photoPreview.style.width=w+'px';
+    photoPreview.style.height=h+'px';
+    photoPreview.style.left=clamp(bounds.left+(bounds.width-w)/2,12,viewW-w-12)+'px';
+    photoPreview.style.top=clamp(bounds.top+(bounds.height-h)/2,12,viewH-h-12)+'px';
+    photoPreview.src=img.currentSrc || img.src;
+    photoPreview.hidden=false;
+  }
+  for (const event of ['scroll','resize','hashchange','blur']) window.addEventListener(event,()=>hidePhotoPreview(),true);
   function avatar(p) {
-    const circle = make('span','draft-avatar');
-    circle.setAttribute('aria-hidden','true');
+    const tile = make('span','draft-avatar');
+    tile.setAttribute('aria-hidden','true');
     if (p.photo) {
       const img = make('img');
       img.alt=''; img.draggable=false;
-      img.onerror=()=>img.remove();
+      img.onerror=()=>{hidePhotoPreview(tile);img.remove();tile.classList.remove('has-photo');};
       img.src=p.photo;
-      circle.append(img);
+      tile.classList.add('has-photo');
+      tile.append(img);
+      tile.onpointerenter=e=>{
+        if (e.pointerType!=='mouse' || dragging!==null) return;
+        hidePhotoPreview();
+        previewOwner=tile;
+        photoTimer=setTimeout(()=>showPhotoPreview(tile,img),500);
+      };
+      tile.onpointerleave=()=>hidePhotoPreview(tile);
+      tile.onpointerdown=()=>hidePhotoPreview(tile);
     }
-    return circle;
+    return tile;
   }
   function help(message) {
     const info = by('draft-help');
@@ -151,18 +187,10 @@ const draft = (() => {
       text.append(make('span','given',p.first),make('span','family',p.last));
       const photo=avatar(p);
       card.append(make('span','grip'),text,photo);
-      // Keep the hover target at its original size and cancel pending zoom on exit/drag.
-      let hoverTimer;
-      const hidePhoto=()=>{clearTimeout(hoverTimer);card.classList.remove('photo-expanded');};
-      photo.onpointerenter=e=>{
-        if (e.pointerType!=='mouse' || !p.photo || dragging!==null || card.disabled) return;
-        hoverTimer=setTimeout(()=>{if (card.isConnected && dragging===null && photo.querySelector('img')) card.classList.add('photo-expanded');},500);
-      };
-      photo.onpointerleave=hidePhoto;
-      card.onpointerdown=hidePhoto;
+      card.onpointerdown=()=>hidePhotoPreview();
       card.onclick=()=>choose(i);
       card.ondragstart=e=>{
-        hidePhoto();
+        hidePhotoPreview();
         if (used(i) || vacancy() === -1) {e.preventDefault();help('Спочатку перейди до наступного ходу.');return;}
         e.dataTransfer.effectAllowed='move';
         e.dataTransfer.setData('text/plain',String(i));
@@ -210,6 +238,7 @@ const draft = (() => {
           zone.title+=' · Натисни для дій; ПКМ, щоб зняти з поля';
           zone.oncontextmenu=e=>{e.preventDefault();remove(index);};
           zone.onclick=()=>{
+            hidePhotoPreview();
             removeTarget=index;
             by('remove-name').textContent=full(p);
             by('captain-action').textContent=captain?'Зняти капітанство':'Обрати капітаном';
@@ -243,6 +272,7 @@ const draft = (() => {
     heading.style.color=team.color;
   }
   function render() {
+    hidePhotoPreview();
     const summary=finished || reviewing;
     by('draft-board').hidden=summary; by('draft-end').hidden=!summary;
     by('edit-pool').hidden=summary;
@@ -405,3 +435,4 @@ const draft = (() => {
   restore();render();
   return {setDatabase};
 })();
+
