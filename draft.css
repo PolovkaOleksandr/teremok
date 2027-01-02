@@ -164,10 +164,10 @@ body:has(.draft dialog[open]){overflow:hidden}
 
 /* Team artwork and lower actions. */
 .team-banner{display:flex;align-items:center;justify-content:center;gap:clamp(6px,1.2vw,15px);aspect-ratio:3/1;width:100%;min-width:0;white-space:nowrap;font-weight:850;letter-spacing:.035em;background:transparent}
-.team-banner::before{content:"";display:block;flex:0 0 26%;max-width:90px;aspect-ratio:1;background:var(--team-icon) center/contain no-repeat}
-.team-banner.lions{--team-icon:url('lion.svg')}
-.team-banner.eagles{--team-icon:url('eagle.svg')}
-.team-banner.panthers{--team-icon:url('panther.svg')}
+.team-banner::before{content:"";display:block;flex:0 0 30%;max-width:105px;aspect-ratio:1;background:var(--team-icon) center/contain no-repeat}
+.team-banner.lions{--team-icon:url('lion.svg?v=2')}
+.team-banner.eagles{--team-icon:url('eagle.svg?v=2')}
+.team-banner.panthers{--team-icon:url('panther.svg?v=2')}
 .final-team h3.team-banner{margin:0 0 12px}
 #draft-end{padding-top:2px}
 .final-actions,.draft-restart-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:22px}
@@ -219,3 +219,5 @@ body:has(.draft dialog[open]){overflow:hidden}
 #confirm-captains{background:#245ac7;border-color:#4c7ee0;color:white;font-weight:700}
 #confirm-captains:disabled{opacity:.46;cursor:not-allowed}
 @media(max-width:700px){#confirm-captains{order:-1;width:100%}}
+
+@media(max-width:800px){.team-nav .team-banner::before{flex-basis:26%}}
