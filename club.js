@@ -12,6 +12,11 @@ function route(){
  if(active==='account'&&!currentUser)active='login';
  if(currentUser&&['login','signup'].includes(active))active=admin?'admin':'account';
  for(const id of allowed)$(id).hidden=id!==active;
+ for(const id of ['lineup','news','achievements']){
+  const link=$('nav-'+id);
+  if(active===id)link.setAttribute('aria-current','page');
+  else link.removeAttribute('aria-current');
+ }
  const titles={home:'Teremok FC',lineup:'Склад — Teremok FC',news:'Новини — Teremok FC',achievements:'Досягнення — Teremok FC',login:'Вхід — Teremok FC',signup:'Реєстрація — Teremok FC',account:'Акаунт — Teremok FC',admin:'Адмінка — Teremok FC'};
  document.title=titles[active];window.scrollTo(0,0);
 }
