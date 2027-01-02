@@ -35,15 +35,17 @@ const draft = (() => {
   };
   let database = [], databaseLoaded = false, people = empty(), picks = empty();
   let matchDate = '';
-  let turn = 0, selected = null, finished = false, custom = false, dragging = null;
+  let turn = 0, selected = null, finished = false, reviewing = false, custom = false, dragging = null;
   let removeTarget = null;
   const used = i => picks.some(p => p?.player === i);
   const count = () => picks.filter(Boolean).length;
+  const missingCaptains = () => teams.filter((_,team)=>!picks.some((p,i)=>p?.captain===true && teamOf(i)===team));
+  const captainsReady = () => missingCaptains().length===0;
   // A removed older pick leaves its own turn open for a replacement.
   const vacancy = () => picks.findIndex((p,i) => !p && i <= turn && teamOf(i) === teamOf(turn));
   function save() {
     try {
-      localStorage.setItem(key, JSON.stringify({turn,finished,custom,people,picks,matchDate}));
+      localStorage.setItem(key, JSON.stringify({turn,finished,reviewing,custom,people,picks,matchDate}));
     } catch {
       by('lineup-status').textContent = 'Для збереження бракує місця. Склад діє до перезавантаження.';
     }
@@ -66,7 +68,8 @@ const draft = (() => {
       people=s.people; picks=s.picks; turn=s.turn; custom=!!s.custom;
       const captainTeams = new Set();
       picks.forEach((p,i)=>{if (!p) return; const team=teamOf(i); p.captain=p.captain===true && !captainTeams.has(team); if(p.captain) captainTeams.add(team);});
-      finished=!!s.finished && count()===size;
+      finished=!!s.finished && count()===size && captainsReady();
+      reviewing=!finished && count()===size && (!!s.reviewing || !!s.finished);
       matchDate=typeof s.matchDate==='string' && /^\d{4}-\d{2}-\d{2}$/.test(s.matchDate) ? s.matchDate : '';
       // Old versions automatically copied the club directory into a new draft.
       // Keep existing match picks; otherwise discard that automatic roster only.
@@ -92,7 +95,7 @@ const draft = (() => {
   function help(message) {
     const info = by('draft-help');
     if (message) info.textContent = message;
-    else if (count() === size) info.textContent = 'Усі три команди укомплектовані.';
+    else if (count() === size) info.textContent = captainsReady() ? 'Усі три команди укомплектовані, капітани обрані.' : 'Усі гравці розподілені. Обери капітана для кожної команди.';
     else if (vacancy() === -1) info.textContent = 'Наступний хід — ' + teams[teamOf(turn+1)].name + '. Натисни →';
     else if (!people.some(named)) info.textContent = 'Натисни «Список на матч», щоб додати учасників.';
     else if (selected !== null) info.textContent = full(person(selected)) + ' · Обери позицію на полі.';
@@ -124,6 +127,8 @@ const draft = (() => {
   }
   function toggleCaptain(index) {
     const pick=picks[index]; if (!pick) return;
+    // A confirmed lineup must always retain one captain on each team.
+    if ((finished || reviewing) && pick.captain) return;
     const enabled=!pick.captain, team=teamOf(index);
     picks.forEach((p,i)=>{if(p && teamOf(i)===team) p.captain=false;});
     pick.captain=enabled;
@@ -198,7 +203,7 @@ const draft = (() => {
         zone.title=full(p)+(captain?' · Капітан':'');
         if (readOnly) {
           zone.setAttribute('aria-pressed',String(captain));
-          zone.setAttribute('aria-label',label+(captain?' · Зняти капітанство':' · Обрати капітаном'));
+          zone.setAttribute('aria-label',label+(captain?' · Обрано':' · Обрати капітаном'));
           zone.onclick=()=>toggleCaptain(index);
         } else {
           zone.setAttribute('aria-label',label+' · Дії з гравцем');
@@ -233,16 +238,22 @@ const draft = (() => {
   }
   function teamBanner(heading,team){
     heading.className='team-banner '+team.banner;
-    heading.setAttribute('role','img');
     heading.setAttribute('aria-label',team.name);
     heading.textContent=team.name;
     heading.style.color=team.color;
   }
   function render() {
-    by('draft-board').hidden=finished; by('draft-end').hidden=!finished;
-    by('edit-pool').hidden=finished;
+    const summary=finished || reviewing;
+    by('draft-board').hidden=summary; by('draft-end').hidden=!summary;
+    by('edit-pool').hidden=summary;
     by('final-fields').replaceChildren();
-    if (finished) {
+    if (summary) {
+      const missing=missingCaptains();
+      by('captain-help').textContent=reviewing
+        ? (missing.length ? 'Обери капітанів: '+missing.map(t=>t.name).join(', ')+'. Натисни на гравця на полі.' : 'Усі три капітани обрані. Можна завершити розподіл.')
+        : 'Натисни на іншого гравця, щоб змінити капітана команди.';
+      by('confirm-captains').hidden=!reviewing;
+      by('confirm-captains').disabled=missing.length!==0;
       teams.forEach((team,i)=>{
         const col=make('div','final-team'), title=make('h3','',team.name);
         teamBanner(title,team);col.append(title,field(i,true));by('final-fields').append(col);
@@ -257,6 +268,7 @@ const draft = (() => {
     by('previous').disabled=turn===0 && !picks[0];
     by('forward').disabled=turn===size-1 || vacancy()!==-1;
     by('finish').hidden=count()!==size;
+    by('finish').textContent=captainsReady()?'Завершити':'Обрати капітанів';
     by('active-field').classList.remove('placing');
     by('active-field').replaceChildren(field(team));
     drawPool();paintSelection();
@@ -271,12 +283,16 @@ const draft = (() => {
   };
   by('finish').onclick=()=>{
     if (count()!==size) return;
-    finished=true;change();window.scrollTo(0,0);
+    reviewing=!captainsReady(); finished=!reviewing;change();window.scrollTo(0,0);
   };
-  by('resume').onclick=()=>{finished=false; change();window.scrollTo(0,0);};
+  by('confirm-captains').onclick=()=>{
+    if (!reviewing || count()!==size || !captainsReady()) return;
+    reviewing=false;finished=true;change();window.scrollTo(0,0);
+  };
+  by('resume').onclick=()=>{reviewing=false;finished=false;change();window.scrollTo(0,0);};
   function restartDraft(){
     if (count() && !confirm('Очистити всі три поля? Список гравців залишиться.')) return;
-    picks=empty();turn=0;finished=false;change();window.scrollTo(0,0);
+    picks=empty();turn=0;finished=false;reviewing=false;change();window.scrollTo(0,0);
   }
   by('restart').onclick=restartDraft;
   by('restart-draft').onclick=restartDraft;
@@ -368,7 +384,7 @@ const draft = (() => {
     const changed=date!==matchDate || people.some((p,i)=>!same(p,rows[i]));
     if (changed && count()) {
       if (!confirm('Змінити список на матч? Поточний розподіл команд буде скинуто.')) return;
-      picks=empty();turn=0;finished=false;
+      picks=empty();turn=0;finished=false;reviewing=false;
     }
     people=rows;matchDate=date;custom=true;
     editor.close();change();

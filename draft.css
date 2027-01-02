@@ -163,10 +163,11 @@ body:has(.draft dialog[open]){overflow:hidden}
 @media(max-width:540px){.pool-heading h3{font-size:17px}#picked-count{font-size:12px}}
 
 /* Team artwork and lower actions. */
-.team-banner{display:block;position:relative;aspect-ratio:3/1;width:100%;min-width:0;overflow:hidden;border-radius:8px;background:#15171c url('team-banners.webp') no-repeat center;background-size:100% 300%;text-indent:-9999px;white-space:nowrap}
-.team-banner.lions{background-position:center top}
-.team-banner.eagles{background-position:center center}
-.team-banner.panthers{background-position:center bottom}
+.team-banner{display:flex;align-items:center;justify-content:center;gap:clamp(6px,1.2vw,15px);aspect-ratio:3/1;width:100%;min-width:0;white-space:nowrap;font-weight:850;letter-spacing:.035em;background:transparent}
+.team-banner::before{content:"";display:block;flex:0 0 26%;max-width:90px;aspect-ratio:1;background:var(--team-icon) center/contain no-repeat}
+.team-banner.lions{--team-icon:url('lion.svg')}
+.team-banner.eagles{--team-icon:url('eagle.svg')}
+.team-banner.panthers{--team-icon:url('panther.svg')}
 .final-team h3.team-banner{margin:0 0 12px}
 #draft-end{padding-top:2px}
 .final-actions,.draft-restart-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:22px}
@@ -185,7 +186,7 @@ body:has(.draft dialog[open]){overflow:hidden}
   #final-fields{grid-template-columns:minmax(0,1fr);gap:24px;max-width:540px;margin-inline:auto}
   .final-actions{max-width:540px;margin-inline:auto}
 }
-.zone.captain .draft-avatar{position:relative;overflow:visible;border-color:#f9d76b;margin-bottom:2.2cqw;box-shadow:0 0 0 1px #7e561b,0 2px 6px #0005}
+.zone.captain .draft-avatar{position:relative;overflow:visible;border-color:var(--team);background:var(--team);margin-bottom:2.2cqw;box-shadow:0 2px 6px #0005}
 .zone.captain .draft-avatar img{border-radius:50%}
 .zone.captain .draft-avatar::after{content:"";position:absolute;inset:-19%;background:url('captain-wreath.svg') center/contain no-repeat;pointer-events:none;filter:drop-shadow(0 1px 1px #281700b0)}
 .zone.captain strong{color:#ffe28e}
@@ -211,3 +212,10 @@ body:has(.draft dialog[open]){overflow:hidden}
 .pool-heading #match-label{margin:0;font-size:clamp(26px,2.6vw,36px);font-weight:750;line-height:1.15;letter-spacing:-.035em;min-width:0}
 #picked-count{flex-shrink:0}
 @media(max-width:800px){.pool-heading #match-label{font-size:clamp(21px,4.2vw,28px)}}
+
+/* Required captain review and responsive vector team marks. */
+.team-nav h3.team-banner,.final-team h3.team-banner{font-size:clamp(18px,2.35vw,36px);line-height:1;letter-spacing:.025em}
+@media(max-width:800px){.team-nav h3.team-banner,.final-team h3.team-banner{font-size:clamp(14px,3.3vw,26px)}}
+#confirm-captains{background:#245ac7;border-color:#4c7ee0;color:white;font-weight:700}
+#confirm-captains:disabled{opacity:.46;cursor:not-allowed}
+@media(max-width:700px){#confirm-captains{order:-1;width:100%}}
