@@ -189,7 +189,7 @@ body:has(.draft dialog[open]){overflow:hidden}
 .zone.captain .draft-avatar{position:relative;overflow:visible;border-color:var(--team);background:#3269d7;margin-bottom:1.1cqw;box-shadow:0 2px 6px #0005}
 .zone.captain .draft-avatar.has-photo{background:#19212b}
 .zone.captain .draft-avatar img{border-radius:5px}
-.zone.captain .draft-avatar::after{content:"";position:absolute;inset:-7% -14%;background:url('captain-wreath.svg?v=2') center/100% 100% no-repeat;pointer-events:none;filter:drop-shadow(0 1px 1px #281700b0)}
+.zone.captain .draft-avatar::after{content:"";position:absolute;inset:-9% -25%;background:url('captain-wreath.svg?v=3') center/100% 100% no-repeat;pointer-events:none;filter:drop-shadow(0 1px 1px #281700e6)}
 .zone.captain strong{color:#ffe28e}
 .draft-pitch .zone:focus-visible{outline:2px solid #f7e4a1;outline-offset:1px;border-radius:8px}
 #remove-dialog form{flex-wrap:wrap}
