@@ -82,17 +82,36 @@ const draft = (() => {
   }
   // One viewport-level preview retains the whole player poster and never clips at a pitch edge.
   const photoPreview=by('player-photo-preview');
+  const fieldPreview=make('img','field-photo-preview');
+  fieldPreview.alt='';fieldPreview.draggable=false;fieldPreview.hidden=true;
+  fieldPreview.setAttribute('aria-hidden','true');
   let photoTimer, previewOwner=null;
   function hidePhotoPreview(owner) {
     if (owner && owner!==previewOwner) return;
     clearTimeout(photoTimer);
     previewOwner=null;
     photoPreview.hidden=true;
+    fieldPreview.hidden=true;
+    by('active-field').classList.remove('previewing');
   }
-  function showPhotoPreview(owner,img) {
+  function showPhotoPreview(owner,img,inRoster=false) {
     if (previewOwner!==owner || !owner.isConnected || dragging!==null || !img.naturalWidth || !img.naturalHeight) return;
     const bounds=owner.getBoundingClientRect(), ratio=img.naturalWidth/img.naturalHeight;
     if (!bounds.width || !bounds.height) return;
+    if (inRoster) {
+      const active=by('active-field'), pitch=active.querySelector('.draft-pitch');
+      if (!pitch) return;
+      const frame=pitch.getBoundingClientRect();
+      if (!frame.width || !frame.height) return;
+      const h=Math.min(frame.height,frame.width/ratio);
+      fieldPreview.style.width=(h*ratio)+'px';
+      fieldPreview.style.height=h+'px';
+      fieldPreview.src=img.currentSrc || img.src;
+      if (fieldPreview.parentElement!==active) active.append(fieldPreview);
+      fieldPreview.hidden=false;
+      active.classList.add('previewing');
+      return;
+    }
     const viewW=document.documentElement.clientWidth, viewH=document.documentElement.clientHeight;
     const imageHeight=Math.min(bounds.height,bounds.width/ratio);
     // Eight times the displayed photo, limited only by the available viewport.
@@ -107,7 +126,7 @@ const draft = (() => {
     photoPreview.hidden=false;
   }
   for (const event of ['scroll','resize','hashchange','blur']) window.addEventListener(event,()=>hidePhotoPreview(),true);
-  function avatar(p) {
+  function avatar(p,inRoster=false) {
     const tile = make('span','draft-avatar');
     tile.setAttribute('aria-hidden','true');
     if (p.photo) {
@@ -124,7 +143,7 @@ const draft = (() => {
         if (e.pointerType!=='mouse' || dragging!==null) return;
         hidePhotoPreview();
         previewOwner=tile;
-        photoTimer=setTimeout(()=>showPhotoPreview(tile,img),500);
+        photoTimer=setTimeout(()=>showPhotoPreview(tile,img,inRoster),500);
       };
       tile.onpointerleave=()=>hidePhotoPreview(tile);
       tile.onpointerdown=()=>hidePhotoPreview(tile);
@@ -188,7 +207,7 @@ const draft = (() => {
       card.setAttribute('aria-pressed','false');
       card.title=full(p);
       text.append(make('span','given',p.first),make('span','family',p.last));
-      const photo=avatar(p);
+      const photo=avatar(p,true);
       card.append(make('span','grip'),text,photo);
       card.onpointerdown=()=>hidePhotoPreview();
       card.onclick=()=>choose(i);
