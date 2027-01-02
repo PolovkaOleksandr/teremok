@@ -85,15 +85,13 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);colum
 /* Limit the home link to the visible brand, not its grid column. */
 header > .brand{justify-self:start;width:max-content;max-width:100%}
 @media(max-width:600px){header > .brand{justify-self:center}}
-</style><link rel="stylesheet" href="draft.css?v=4"></head><body><header><a class="brand" href="#home"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/></svg></span><span>TEREMOK<small>FOOTBALL CLUB</small></span></a><nav class="primary-nav" aria-label="Основна навігація"><a id="nav-lineup" href="#lineup">Склад команди</a><a id="nav-news" href="#news">Новини клубу</a><a id="nav-achievements" href="#achievements">Досягнення</a></nav><nav class="header-actions" aria-label="Меню клубу"><a class="contact" href="mailto:teremok@example.com">Контакти ↗</a><a class="contact login-link" id="login-link" href="#login">Log in</a><a id="signup-link" class="contact signup-link" href="#signup">Sign up</a><button id="header-signout" type="button" class="contact" hidden>Вийти</button></nav></header><main><section id="home" class="home"><div><p>TEREMOK FOOTBALL CLUB</p><h1>ГРАЄМО<br>ЯК <em>ОДНЕ.</em></h1><p>Наша команда. Наша гра.</p></div><div class="photo"><img class="club-crest" src="crest.svg?v=3" alt="Герб футбольного клубу Teremok"></div></section>
+/* Keep club navigation adjacent to the brand on desktop; retain mobile rows. */
+@media(min-width:1151px){header{grid-template-columns:max-content minmax(0,1fr) max-content;column-gap:clamp(24px,4vw,76px)}.primary-nav{justify-content:flex-start;gap:clamp(16px,2.2vw,36px)}}
+</style><link rel="stylesheet" href="draft.css?v=5"></head><body><header><a class="brand" href="#home"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/></svg></span><span>TEREMOK<small>FOOTBALL CLUB</small></span></a><nav class="primary-nav" aria-label="Основна навігація"><a id="nav-lineup" href="#lineup">Склад команди</a><a id="nav-news" href="#news">Новини клубу</a><a id="nav-achievements" href="#achievements">Досягнення</a></nav><nav class="header-actions" aria-label="Меню клубу"><a class="contact" href="mailto:teremok@example.com">Контакти ↗</a><a class="contact login-link" id="login-link" href="#login">Log in</a><a id="signup-link" class="contact signup-link" href="#signup">Sign up</a><button id="header-signout" type="button" class="contact" hidden>Вийти</button></nav></header><main><section id="home" class="home"><div><p>TEREMOK FOOTBALL CLUB</p><h1>ГРАЄМО<br>ЯК <em>ОДНЕ.</em></h1><p>Наша команда. Наша гра.</p></div><div class="photo"><img class="club-crest" src="crest.svg?v=3" alt="Герб футбольного клубу Teremok"></div></section>
 <section id="lineup" class="draft" hidden aria-labelledby="draft-title">
   <div class="draft-top" id="draft-toolbar">
     <a href="#home" class="draft-back" aria-label="На головну" title="На головну"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg></a>
     <h2 id="draft-title">Склад команди</h2>
-    <div class="draft-actions">
-      <button id="edit-pool"><svg viewBox="0 0 24 24"><path d="m4 16 12-12a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L8 20l-5 1zM14 6l4 4"/></svg>Список на матч</button>
-      
-    </div>
   </div>
   <div id="draft-board">
     <div class="candidates">
@@ -103,13 +101,13 @@ header > .brand{justify-self:start;width:max-content;max-width:100%}
     </div>
     <div class="team-side">
       <div class="team-nav">
-        <button id="previous" aria-label="Скасувати останній вибір" title="Скасувати останній вибір"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+        <button id="previous" type="button" title="Скасувати останній вибір"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg><span>Назад</span></button>
         <div class="current-team-label" aria-live="polite"><h3 id="current-team"></h3><span id="turn-info"></span></div>
-        <button id="forward" aria-label="Наступний хід" title="Наступний хід"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+        <button id="forward" type="button" title="Наступний хід"><span>Далі</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
       </div>
       <div id="active-field"></div>
       <button id="finish" hidden>Завершити</button>
-      <div id="draft-help" role="status"></div><div class="draft-restart-row"><button id="restart-draft" type="button" title="Почати розподіл спочатку"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M4 10a8.5 8.5 0 1 1 .4 6"/></svg><span>Почати спочатку</span></button></div>
+      <div id="draft-help" role="status"></div><div class="draft-restart-row"><button id="edit-pool" type="button"><svg viewBox="0 0 24 24"><path d="m4 16 12-12a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L8 20l-5 1zM14 6l4 4"/></svg>Список на матч</button><button id="restart-draft" type="button" title="Почати розподіл спочатку"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M4 10a8.5 8.5 0 1 1 .4 6"/></svg><span>Почати спочатку</span></button></div>
     </div>
   </div>
   <div id="draft-end" hidden>
