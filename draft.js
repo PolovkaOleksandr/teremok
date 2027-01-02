@@ -9,9 +9,9 @@ const draft = (() => {
     return node;
   };
   const teams = [
-    {name:'Леви', color:'#ff535f'},
-    {name:'Орли', color:'#ffd446'},
-    {name:'Пантери', color:'#6399ff'}
+    {name:'LIONS', color:'#ff535f', banner:'lions'},
+    {name:'EAGLES', color:'#ffd446', banner:'eagles'},
+    {name:'PANTHERS', color:'#6399ff', banner:'panthers'}
   ];
   const slots = [
     ['LS',33,14,'Лівий нападник'], ['RS',67,14,'Правий нападник'],
@@ -213,23 +213,30 @@ const draft = (() => {
     });
     return pitch;
   }
+  function teamBanner(heading,team){
+    heading.className='team-banner '+team.banner;
+    heading.setAttribute('role','img');
+    heading.setAttribute('aria-label',team.name);
+    heading.textContent=team.name;
+    heading.style.color=team.color;
+  }
   function render() {
     by('draft-board').hidden=finished; by('draft-end').hidden=!finished;
     by('edit-pool').hidden=finished;
+    by('draft-toolbar').hidden=finished;
     by('draft-title').textContent=finished?'Склади команд':'Склад команди';
     by('final-fields').replaceChildren();
     if (finished) {
       teams.forEach((team,i)=>{
         const col=make('div','final-team'), title=make('h3','',team.name);
-        title.style.color=team.color;col.append(title,field(i,true));by('final-fields').append(col);
+        teamBanner(title,team);col.append(title,field(i,true));by('final-fields').append(col);
       });
       return;
     }
     const team=teamOf(turn);
     by('match-label').textContent=matchDate ? 'Матч · '+matchDate.split('-').reverse().join('.') : 'Гравці на матч';
     by('picked-count').textContent='Вибрано ' + count() + ' / ' + size;
-    by('current-team').textContent=teams[team].name;
-    by('current-team').style.color=teams[team].color;
+    teamBanner(by('current-team'),teams[team]);
     by('turn-info').textContent='Хід ' + (turn+1) + ' / ' + size;
     by('previous').disabled=turn===0 && !picks[0];
     by('forward').disabled=turn===size-1 || vacancy()!==-1;
@@ -251,10 +258,12 @@ const draft = (() => {
     finished=true;change();window.scrollTo(0,0);
   };
   by('resume').onclick=()=>{finished=false; change();window.scrollTo(0,0);};
-  by('restart').onclick=()=>{
+  function restartDraft(){
     if (count() && !confirm('Очистити всі три поля? Список гравців залишиться.')) return;
-    picks=empty();turn=0;finished=false;change();
-  };
+    picks=empty();turn=0;finished=false;change();window.scrollTo(0,0);
+  }
+  by('restart').onclick=restartDraft;
+  by('restart-draft').onclick=restartDraft;
   by('remove-dialog').onclose=()=>{
     if (by('remove-dialog').returnValue==='remove') remove(removeTarget);
     removeTarget=null;

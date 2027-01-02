@@ -22,7 +22,7 @@
 .draft-top {gap:16px;padding-bottom:18px;border-bottom:1px solid var(--line)}
 .draft-top h2{font-size:clamp(26px,2.3vw,36px);letter-spacing:-.04em;margin:0;line-height:1.2}
 .draft-actions{margin-left:auto}
-.draft-back,#restart,#dismiss{width:40px;padding:0;flex-shrink:0}
+.draft-back,#dismiss{width:40px;padding:0;flex-shrink:0}
 #draft-board{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,min(41%,var(--field-width)));gap:clamp(20px,3vw,56px);align-items:start}
 .team-side,.candidates,.final-team{min-width:0}
 .pool-heading,.team-nav{height:76px;justify-content:space-between}
@@ -140,7 +140,7 @@ body:has(.draft dialog[open]){overflow:hidden}
   .draft-top h2{font-size:23px}
   #final-fields{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;padding-bottom:14px}
   .final-team{flex:0 0 min(88%,380px);scroll-snap-align:start}
-  .draft-top .draft-back,#restart{width:34px;height:36px}
+  .draft-top .draft-back{width:34px;height:36px}
   #edit-pool{font-size:13px;padding:0 10px;height:36px}
 }
 @media (max-width:540px){
@@ -162,3 +162,20 @@ body:has(.draft dialog[open]){overflow:hidden}
 }
 
 @media(max-width:540px){.pool-heading h3{font-size:17px}#picked-count{font-size:12px}}
+
+/* Team artwork and lower actions. */
+.team-banner{display:block;position:relative;aspect-ratio:3/1;width:100%;min-width:0;overflow:hidden;border-radius:8px;background:#15171c url('team-banners.webp') no-repeat center;background-size:100% 300%;text-indent:-9999px;white-space:nowrap}
+.team-banner.lions{background-position:center top}
+.team-banner.eagles{background-position:center center}
+.team-banner.panthers{background-position:center bottom}
+.final-team h3.team-banner{margin:0 0 12px}
+#draft-end{padding-top:2px}
+.final-actions,.draft-restart-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:22px}
+.draft-restart-row{justify-content:flex-end;margin-top:12px}
+#resume{margin-top:0}
+#restart,#restart-draft{width:auto;min-width:0;padding:0 14px}
+.current-team-label{flex:1;min-width:0;max-width:210px;display:flex;flex-direction:column;align-items:center}
+#current-team{width:min(100%,192px);margin:0 auto;border-radius:5px}
+.pool-heading,.team-nav{height:88px}
+@media(max-width:800px){.team-nav{height:78px}.pool-heading{height:48px}#current-team{width:min(100%,155px)}.final-actions{margin-top:14px}}
+@media(max-width:420px){.final-actions{gap:8px}.final-actions button{font-size:12px;padding-inline:10px}#restart{padding-inline:10px}}
