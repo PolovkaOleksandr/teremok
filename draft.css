@@ -41,7 +41,7 @@
 .draft-identity span,.zone.taken strong,.zone.taken>span:not(.draft-avatar){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .draft-identity .given{font-size:clamp(12px,1.03vw,16px);font-weight:650}
 .draft-identity .family{font-size:clamp(11px,.95vw,14px);color:#b5bfd0;margin-top:2px;font-weight:450}
-.draft-avatar{flex:none;height:var(--face);max-height:100%;width:auto;aspect-ratio:9/16;display:block;border-radius:6px;background:#3269d7;overflow:hidden;box-shadow:inset 0 0 0 1px #75a4ff66}
+.draft-avatar{flex:none;box-sizing:content-box;height:min(var(--face),calc(64px / var(--photo-ratio,.5625)));max-height:100%;width:auto;aspect-ratio:var(--photo-ratio,.5625);display:block;border-radius:6px;background:#3269d7;overflow:hidden;box-shadow:inset 0 0 0 1px #75a4ff66}
 .draft-avatar img{display:block;width:100%;height:100%;object-fit:contain;border-radius:inherit;pointer-events:none}
 .draft-avatar.has-photo{background:#19212b}
 .candidate>*{pointer-events:none}
@@ -67,14 +67,14 @@
   position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;
   width:31%;height:23.5%;border:none;gap:0;align-items:center;justify-content:center;
   color:white;background:none;text-align:center;padding:0;
-  font-size:clamp(11px,3.1cqw,17px);line-height:1.16;font-weight:700;
+  font-size:clamp(11px,3.1cqw,17px);line-height:1.16;font-weight:400;
 }
 .zone>*{pointer-events:none}
 .slot-code{display:grid;place-items:center;width:clamp(32px,10cqw,54px);aspect-ratio:9/12;border-radius:6px;border:1.5px dashed #ebfff0bf;background:#0e392c99;font-size:clamp(10px,2.9cqw,15px);font-weight:750}
 .placing .slot-code{border-color:white;background:#15362de6}
 .draft-pitch .zone.over .slot-code{background:#f5fff8;color:#0c4126;border-style:solid;box-shadow:0 0 0 6px #ffffff45}
-.zone .draft-avatar{width:auto;height:17.8cqw;max-height:none;aspect-ratio:9/14;border-radius:7px;border:2.5px solid var(--team);margin-bottom:1.1cqw;box-shadow:0 3px 9px #0004}
-.zone.taken strong,.zone.taken>span:not(.draft-avatar){font:inherit;font-weight:700;letter-spacing:0;text-shadow:0 1px 3px #081d12,0 0 5px #072d1f}
+.zone .draft-avatar{width:auto;height:min(18.6cqw,calc(25cqw / var(--photo-ratio,.5625)));max-height:none;aspect-ratio:var(--photo-ratio,.5625);border-radius:7px;border:2.5px solid var(--team);margin-bottom:1.1cqw;box-shadow:0 3px 9px #0004}
+.zone.taken strong,.zone.taken>span:not(.draft-avatar){font:inherit;font-weight:400;letter-spacing:0;text-shadow:0 1px 3px #081d12,0 0 5px #072d1f}
 #draft-help{margin-top:11px;line-height:1.45;color:#bbc4d4;text-align:center;font-size:13px}
 #finish,.pool-bottom button,#remove-dialog button[value=remove]{background:#265bc7;border-color:#507ee0;color:#fff}
 #finish{width:100%;margin-top:12px;height:46px;font-size:16px}
@@ -152,7 +152,7 @@ body:has(.draft dialog[open]){overflow:hidden}
   .pool-bottom{bottom:-15px;margin-bottom:-15px}
   .draft-identity .given{font-size:13px}
   .draft-identity .family{font-size:12px}
-  .draft-avatar{height:40px}
+  .draft-avatar{height:min(40px,calc(50px / var(--photo-ratio,.5625)))}
 }
 @media (max-height:580px) and (max-width:800px){
   .draft{--field-width:min(88vw,325px)}
@@ -224,4 +224,4 @@ body:has(.draft dialog[open]){overflow:hidden}
 
 
 /* Portrait sizing: maintain the original proportions inside each roster/position tile. */
-@media(max-width:540px){.zone .draft-avatar{height:17.8cqw}}
+

@@ -95,8 +95,8 @@ const draft = (() => {
     if (!bounds.width || !bounds.height) return;
     const viewW=document.documentElement.clientWidth, viewH=document.documentElement.clientHeight;
     const imageHeight=Math.min(bounds.height,bounds.width/ratio);
-    // Four times the displayed photo; a modest readability floor, with a viewport cap.
-    const h=Math.min(Math.max(imageHeight*4,224),viewH-24,(viewW-24)/ratio,480);
+    // Eight times the displayed photo, limited only by the available viewport.
+    const h=Math.min(Math.max(imageHeight*8,448),viewH-24,(viewW-24)/ratio);
     const w=h*ratio;
     const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
     photoPreview.style.width=w+'px';
@@ -114,6 +114,9 @@ const draft = (() => {
       const img = make('img');
       img.alt=''; img.draggable=false;
       img.onerror=()=>{hidePhotoPreview(tile);img.remove();tile.classList.remove('has-photo');};
+      img.onload=()=>{
+        if (img.naturalWidth && img.naturalHeight) tile.style.setProperty('--photo-ratio',String(img.naturalWidth/img.naturalHeight));
+      };
       img.src=p.photo;
       tile.classList.add('has-photo');
       tile.append(img);
