@@ -64,6 +64,8 @@ const draft = (() => {
       if (s.people.some(p => p && (typeof p.first !== 'string' || typeof p.last !== 'string' ||
           (p.photo && !/^(data:image\/webp;base64,|https:\/\/)/.test(p.photo))))) return;
       people=s.people; picks=s.picks; turn=s.turn; custom=!!s.custom;
+      const captainTeams = new Set();
+      picks.forEach((p,i)=>{if (!p) return; const team=teamOf(i); p.captain=p.captain===true && !captainTeams.has(team); if(p.captain) captainTeams.add(team);});
       finished=!!s.finished && count()===size;
       matchDate=typeof s.matchDate==='string' && /^\d{4}-\d{2}-\d{2}$/.test(s.matchDate) ? s.matchDate : '';
       // Old versions automatically copied the club directory into a new draft.
@@ -119,6 +121,13 @@ const draft = (() => {
     picks[i]=null;
     change();
     help('Гравець знову доступний. Вибери заміну.');
+  }
+  function toggleCaptain(index) {
+    const pick=picks[index]; if (!pick) return;
+    const enabled=!pick.captain, team=teamOf(index);
+    picks.forEach((p,i)=>{if(p && teamOf(i)===team) p.captain=false;});
+    pick.captain=enabled;
+    change();
   }
   function change() {
     selected = null; dragging = null;
@@ -176,20 +185,29 @@ const draft = (() => {
     pitch.style.setProperty('--team',teams[team].color);
     slots.forEach(([code,x,y,title],s)=>{
       const index=picks.findIndex((p,i)=>teamOf(i)===team && p?.slot===s);
-      const zone = make(readOnly?'div':'button','zone');
+      const zone = make(readOnly && index < 0?'div':'button','zone');
+      if (!readOnly || index >= 0) zone.type='button';
       zone.style.left=x+'%';zone.style.top=y+'%';
       if (index >= 0) {
         const p=person(picks[index].player);
+        const captain=picks[index].captain===true;
         zone.classList.add('taken');
+        if (captain) zone.classList.add('captain');
         zone.append(avatar(p),make('strong','',p.last),make('span','',p.first));
-        zone.title=full(p);
-        if (!readOnly) {
-          zone.setAttribute('aria-label',title+' · '+full(p)+' · зняти з поля');
-          zone.title+=' · ПКМ, щоб зняти з поля';
+        const label=title+' · '+full(p)+(captain?' · Капітан':'');
+        zone.title=full(p)+(captain?' · Капітан':'');
+        if (readOnly) {
+          zone.setAttribute('aria-pressed',String(captain));
+          zone.setAttribute('aria-label',label+(captain?' · Зняти капітанство':' · Обрати капітаном'));
+          zone.onclick=()=>toggleCaptain(index);
+        } else {
+          zone.setAttribute('aria-label',label+' · Дії з гравцем');
+          zone.title+=' · Натисни для дій; ПКМ, щоб зняти з поля';
           zone.oncontextmenu=e=>{e.preventDefault();remove(index);};
           zone.onclick=()=>{
             removeTarget=index;
             by('remove-name').textContent=full(p);
+            by('captain-action').textContent=captain?'Зняти капітанство':'Обрати капітаном';
             by('remove-dialog').returnValue='';
             by('remove-dialog').showModal();
           };
@@ -266,6 +284,7 @@ const draft = (() => {
   by('restart-draft').onclick=restartDraft;
   by('remove-dialog').onclose=()=>{
     if (by('remove-dialog').returnValue==='remove') remove(removeTarget);
+    else if (by('remove-dialog').returnValue==='captain' && removeTarget!==null) toggleCaptain(removeTarget);
     removeTarget=null;
   };
 

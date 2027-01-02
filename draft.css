@@ -138,8 +138,7 @@ body:has(.draft dialog[open]){overflow:hidden}
   .draft-top{padding-bottom:12px;gap:9px}
   .draft-actions{gap:6px}
   .draft-top h2{font-size:23px}
-  #final-fields{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;padding-bottom:14px}
-  .final-team{flex:0 0 min(88%,380px);scroll-snap-align:start}
+  #final-fields{gap:12px}
   .draft-top .draft-back{width:34px;height:36px}
   #edit-pool{font-size:13px;padding:0 10px;height:36px}
 }
@@ -179,3 +178,17 @@ body:has(.draft dialog[open]){overflow:hidden}
 .pool-heading,.team-nav{height:88px}
 @media(max-width:800px){.team-nav{height:78px}.pool-heading{height:48px}#current-team{width:min(100%,155px)}.final-actions{margin-top:14px}}
 @media(max-width:420px){.final-actions{gap:8px}.final-actions button{font-size:12px;padding-inline:10px}#restart{padding-inline:10px}}
+
+/* Three teams in a row on larger displays; vertical fields on narrow displays. */
+.captain-help{font-size:13px;color:#b8c4d5;text-align:center;margin:0 0 14px;line-height:1.4}
+@media(max-width:700px){
+  #final-fields{grid-template-columns:minmax(0,1fr);gap:24px;max-width:540px;margin-inline:auto}
+  .final-actions{max-width:540px;margin-inline:auto}
+}
+.zone.captain .draft-avatar{position:relative;overflow:visible;border-color:#f9d76b;margin-bottom:2.2cqw;box-shadow:0 0 0 1px #7e561b,0 2px 6px #0005}
+.zone.captain .draft-avatar img{border-radius:50%}
+.zone.captain .draft-avatar::after{content:"";position:absolute;inset:-19%;background:url('captain-wreath.svg') center/contain no-repeat;pointer-events:none;filter:drop-shadow(0 1px 1px #281700b0)}
+.zone.captain strong{color:#ffe28e}
+.draft-pitch .zone:focus-visible{outline:2px solid #f7e4a1;outline-offset:1px;border-radius:8px}
+#remove-dialog form{flex-wrap:wrap}
+#captain-action{color:#ffe28e;border-color:#9b7b3c}
